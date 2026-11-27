@@ -1,0 +1,123 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "deskbeacon.fullname" . }}-nginx
+  labels:
+    {{- include "deskbeacon.labels" . | nindent 4 }}
+data:
+  # The image's stock nginx.conf, plus the njs module the API runs on.
+  nginx.conf: |
+    load_module modules/ngx_http_js_module.so;
+
+    worker_processes  auto;
+
+    error_log  /var/log/nginx/error.log notice;
+    pid        /tmp/nginx.pid;
+
+    events {
+        worker_connections  1024;
+    }
+
+    http {
+        proxy_temp_path /tmp/proxy_temp;
+        client_body_temp_path /tmp/client_temp;
+        fastcgi_temp_path /tmp/fastcgi_temp;
+        uwsgi_temp_path /tmp/uwsgi_temp;
+        scgi_temp_path /tmp/scgi_temp;
+
+        include       /etc/nginx/mime.types;
+        default_type  application/octet-stream;
+
+        log_format  main  '$remote_addr - $remote_user [$time_local] "$request" '
+                          '$status $body_bytes_sent "$http_referer" '
+                          '"$http_user_agent" "$http_x_forwarded_for"';
+
+        access_log  /var/log/nginx/access.log  main;
+
+        sendfile        on;
+        keepalive_timeout  65;
+
+        include /etc/nginx/conf.d/*.conf;
+    }
+  default.conf: |
+    js_path /etc/nginx/njs/;
+    js_import queue from queue.js;
+    js_shared_dict_zone zone=queue:4m type=string;
+
+    {{- $clientHeader := printf "$http_%s" (.Values.clientIpHeader | lower | replace "-" "_") }}
+    # Real client address when the ingress controller provides it.
+    map {{ $clientHeader }} $queue_client {
+      ""      $remote_addr;
+      default {{ $clientHeader }};
+    }
+    limit_req_zone $queue_client zone=queue_login:1m rate={{ .Values.rateLimit.login }};
+    limit_req_zone $queue_client zone=queue_submit:1m rate={{ .Values.rateLimit.submit }};
+    limit_req_status 429;
+
+    server {
+      listen 8080;
+      server_name _;
+      root /usr/share/nginx/html;
+
+      js_var $queue_public_key {{ .Values.publicKey | toString | quote }};
+
+      add_header X-Content-Type-Options nosniff always;
+      add_header X-Frame-Options DENY always;
+      add_header Referrer-Policy no-referrer always;
+
+      location = / {
+        add_header Cache-Control no-cache;
+        add_header X-Content-Type-Options nosniff always;
+        add_header X-Frame-Options DENY always;
+        add_header Referrer-Policy no-referrer always;
+        try_files /index.html =404;
+      }
+      location = /logo.png { }
+      location = /sw.js { add_header Cache-Control no-cache; }
+      location = /app.webmanifest { types { } default_type application/manifest+json; }
+      location = /healthz { access_log off; return 200 "ok\n"; }
+
+      location /queue/api/ {
+        client_max_body_size 1m;
+        client_body_buffer_size 1m;
+        location = /queue/api/sync   { js_content queue.sync; }
+        location = /queue/api/login  { limit_req zone=queue_login burst=10 nodelay; js_content queue.login; }
+        location = /queue/api/state  { js_content queue.state; }
+        location = /queue/api/status { js_content queue.status; }
+        location = /queue/api/logo   { js_content queue.logo; }
+        location = /queue/api/tasks  { limit_req zone=queue_submit burst=10 nodelay; js_content queue.addTask; }
+        location = /queue/api/buzz   { limit_req zone=queue_submit burst=10 nodelay; js_content queue.buzz; }
+        return 404;
+      }
+      location / { return 404; }
+    }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "deskbeacon.fullname" . }}-njs
+  labels:
+    {{- include "deskbeacon.labels" . | nindent 4 }}
+data:
+{{- range $path, $_ := .Files.Glob "files/njs/*" }}
+  {{ base $path }}: |
+{{ $.Files.Get $path | indent 4 }}
+{{- end }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "deskbeacon.fullname" . }}-web
+  labels:
+    {{- include "deskbeacon.labels" . | nindent 4 }}
+data:
+{{- range $path, $_ := .Files.Glob "files/web/*" }}
+{{- if not (hasSuffix ".png" $path) }}
+  {{ base $path }}: |
+{{ $.Files.Get $path | indent 4 }}
+{{- end }}
+{{- end }}
+binaryData:
+{{- range $path, $_ := .Files.Glob "files/web/*.png" }}
+  {{ base $path }}: {{ $.Files.Get $path | b64enc }}
+{{- end }}

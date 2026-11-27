@@ -1,0 +1,10 @@
+{
+  "name": "Team queue",
+  "short_name": "Queue",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#121828",
+  "theme_color": "#0d1220",
+  "icons": [{ "src": "/logo.png", "sizes": "192x192", "type": "image/png", "purpose": "any" }]
+}

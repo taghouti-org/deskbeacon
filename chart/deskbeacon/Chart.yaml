@@ -1,0 +1,6 @@
+apiVersion: v2
+name: deskbeacon
+description: Phone page and API for a Deskbeacon team board (queue view, add a request, buzz), served by nginx with njs
+type: application
+version: 0.1.0
+appVersion: "1.0.0"

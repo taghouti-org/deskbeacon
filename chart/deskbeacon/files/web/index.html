@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1220">
+<meta name="robots" content="noindex, nofollow">
+<title>Team queue</title>
+<link rel="icon" type="image/png" href="/logo.png">
+<link rel="manifest" href="/app.webmanifest">
+<link rel="apple-touch-icon" href="/logo.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+  :root {
+    --bg: #121828;
+    --navy-900: color-mix(in srgb, var(--bg) 76%, #000); --navy-800: var(--bg);
+    --navy-700: color-mix(in srgb, var(--bg) 93%, #9db2ff); --navy-600: color-mix(in srgb, var(--bg) 86%, #9db2ff); --navy-500: color-mix(in srgb, var(--bg) 73%, #9db2ff);
+    --cream: #f1ead9; --cream-dim: #b7b09f; --cyan: #3fd8c6; --magenta: #ff5d8f; --orange: #ffb347;
+    --indigo: #6c7bff; --green: #4fd69c; --red: #f0506e; --text: #f3efe4; --muted: #9aa2c2;
+    --gutter: clamp(14px, 4vw, 28px);
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; min-height: 100vh; min-height: 100dvh;
+    background: var(--navy-800); color: var(--text);
+    font: 16px/1.45 'Inter', 'Segoe UI', Roboto, 'Helvetica Neue', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  [hidden] { display: none !important; }
+  .stripe { height: 4px; background: linear-gradient(90deg, var(--cyan), var(--indigo), var(--magenta), var(--orange)); }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 var(--gutter) calc(32px + env(safe-area-inset-bottom)); }
+
+  header { display: flex; align-items: center; gap: 12px; padding: 14px 0; }
+  header img { height: 46px; width: auto; flex: none; }
+  header .name { flex: 1; min-width: 0; }
+  header .name b { display: block; color: var(--cream); letter-spacing: 0.08em; font-size: 15px; }
+  header .name span { color: var(--muted); font-size: 12px; }
+
+  .eyebrow { font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+  .card { background: var(--navy-700); border: 1px solid var(--navy-600); border-radius: 16px; padding: clamp(14px, 4vw, 22px); }
+
+  /* availability */
+  .presence {
+    --tone: var(--green);
+    display: flex; align-items: center; gap: 12px;
+    border-radius: 16px; padding: 14px 16px; margin-bottom: 14px;
+    background: color-mix(in srgb, var(--tone) 16%, var(--navy-700));
+    border: 1px solid color-mix(in srgb, var(--tone) 55%, transparent);
+  }
+  .presence.dnd { --tone: var(--red); }
+  .presence.offline { --tone: var(--muted); }
+  .presence .dot { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--tone); box-shadow: 0 0 12px var(--tone); }
+  .presence b { color: var(--tone); text-transform: uppercase; letter-spacing: 0.08em; font-size: clamp(15px, 4.4vw, 19px); }
+  .presence p { margin: 2px 0 0; color: var(--cream); font-size: 14px; overflow-wrap: anywhere; }
+
+  .grid { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr); }
+  .col { display: grid; gap: 14px; align-content: start; min-width: 0; }
+  @media (min-width: 860px) { .grid { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 20px; } }
+
+  /* now */
+  .now { border-left: 5px solid var(--cyan); display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 16px; align-items: center; }
+  .now .eyebrow { grid-column: 1 / -1; color: var(--cyan); }
+  .now .num { font-size: clamp(38px, 12vw, 60px); font-weight: 800; line-height: 1; color: var(--cyan); font-variant-numeric: tabular-nums; }
+  .now .title { font-size: clamp(17px, 4.8vw, 22px); font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+  .now .who { color: var(--cream-dim); font-size: 14px; margin-top: 2px; }
+  .now.idle { border-left-color: var(--navy-500); }
+  .now.idle .num, .now.idle .eyebrow { color: var(--muted); }
+  .now.idle .title { color: var(--muted); font-weight: 500; }
+
+  /* form */
+  label { display: block; font-size: 13px; color: var(--cream-dim); margin: 0 0 6px; }
+  input {
+    width: 100%; padding: 13px 14px; border-radius: 12px; border: 1px solid var(--navy-500);
+    background: var(--navy-900); color: var(--text); font: inherit; font-size: 16px; outline: none; min-width: 0;
+  }
+  input:focus { border-color: var(--cyan); }
+  .field { margin-bottom: 12px; }
+  button {
+    width: 100%; padding: 14px 16px; border-radius: 12px; border: 0; cursor: pointer;
+    background: var(--cream); color: var(--navy-900); font: inherit; font-weight: 700; font-size: 16px;
+    touch-action: manipulation;
+  }
+  button:disabled { opacity: 0.5; cursor: default; }
+  .note { font-size: 13px; color: var(--muted); margin: 10px 0 0; min-height: 1.4em; }
+  .note.error { color: var(--red); }
+  .note.ok { color: var(--green); }
+
+  .types { display: grid; gap: 8px; }
+  .types button { text-align: left; }
+
+  /* lists */
+  .head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .head .eyebrow { margin: 0; }
+  .count { background: var(--cream); color: var(--navy-900); font-weight: 800; border-radius: 8px; padding: 2px 12px; font-size: 18px; font-variant-numeric: tabular-nums; }
+  ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  li.row {
+    --status: var(--cream);
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center;
+    background: var(--navy-800); border: 1px solid var(--navy-600); border-left: 4px solid var(--status);
+    border-radius: 12px; padding: 10px 12px;
+  }
+  li.row.in_progress { --status: var(--cyan); }
+  li.row.blocked { --status: var(--orange); }
+  li.row.done { --status: var(--green); }
+  li.row.pending { --status: var(--muted); border-style: dashed; border-left-style: solid; }
+  li.row.mine { background: color-mix(in srgb, var(--cream) 9%, var(--navy-800)); }
+  li.row .num { font-weight: 800; font-size: 18px; color: var(--status); font-variant-numeric: tabular-nums; min-width: 3.2ch; }
+  li.row .title { font-weight: 600; overflow-wrap: anywhere; }
+  li.row .sub { font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+  .badge { font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase; font-weight: 700; color: var(--status); border: 1px solid var(--status); border-radius: 99px; padding: 3px 9px; white-space: nowrap; }
+  .empty { border: 1px dashed var(--navy-500); border-radius: 12px; padding: 22px; text-align: center; color: var(--muted); }
+  @media (max-width: 380px) {
+    li.row { grid-template-columns: auto minmax(0, 1fr); }
+    li.row .badge { grid-column: 2; justify-self: start; }
+  }
+
+  /* notifications */
+  .toasts { position: fixed; z-index: 10; top: calc(10px + env(safe-area-inset-top)); left: 0; right: 0; display: grid; gap: 8px; justify-items: center; padding: 0 12px; pointer-events: none; }
+  .toast {
+    --tone: var(--cyan);
+    pointer-events: auto; cursor: pointer; width: 100%; max-width: 440px;
+    background: var(--navy-900); border: 1px solid var(--tone); border-left: 5px solid var(--tone); border-radius: 12px;
+    padding: 11px 14px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); animation: drop 0.25s ease-out;
+  }
+  .toast.good { --tone: var(--green); } .toast.warn { --tone: var(--orange); }
+  .toast.buzz { --tone: var(--magenta); background: color-mix(in srgb, var(--magenta) 26%, var(--navy-900)); padding: 16px; animation: drop 0.25s ease-out, shake 0.5s ease-in-out 0.25s 4; }
+  .toast.buzz b { font-size: 19px; color: #fff; }
+  @keyframes shake { 25% { transform: translateX(-7px) rotate(-1deg); } 75% { transform: translateX(7px) rotate(1deg); } }
+  li.row .buzz { grid-column: 1 / -1; padding: 10px; font-size: 14px; background: transparent; color: var(--cream); border: 1px solid var(--navy-500); }
+  li.row .buzz:disabled { opacity: 0.45; }
+  .toast b { display: block; color: var(--tone); }
+  .toast span { font-size: 14px; color: var(--cream); overflow-wrap: anywhere; }
+  @keyframes drop { from { transform: translateY(-16px); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
+
+  /* phone access turned off */
+  .closed { min-height: calc(100vh - 40px); min-height: calc(100dvh - 36px - env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px 0 0; }
+  .closed img { height: clamp(150px, 34vh, 260px); width: auto; margin-bottom: clamp(16px, 4vh, 32px); }
+  .closed h1 { margin: 0 0 10px; font-size: clamp(22px, 6.4vw, 32px); color: var(--cream); }
+  .closed p { margin: 0; max-width: 30ch; color: var(--muted); font-size: clamp(15px, 4.2vw, 18px); }
+
+  /* login */
+  .login { max-width: 420px; margin: clamp(16px, 8vh, 80px) auto 0; text-align: center; }
+  .login img { height: clamp(110px, 26vh, 180px); margin-bottom: 8px; }
+  .login h1 { font-size: clamp(20px, 6vw, 26px); margin: 0 0 6px; color: var(--cream); }
+  .login p { color: var(--muted); margin: 0 0 18px; font-size: 14.5px; }
+  .login input { text-align: center; font-size: clamp(22px, 8vw, 30px); font-weight: 800; letter-spacing: 0.3em; text-transform: uppercase; padding-left: 0.3em; }
+  .login .field { margin-bottom: 12px; }
+</style>
+</head>
+<body>
+<div class="stripe"></div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<div class="wrap">
+
+  <!-- phone access turned off by the team -->
+  <section class="closed" id="closed" hidden>
+    <img class="logo" src="/logo.png" alt="">
+    <h1>Remote requests are denied</h1>
+    <p>Please visit the office or use the official channels.</p>
+  </section>
+
+  <!-- access code -->
+  <section class="login" id="login" hidden>
+    <img class="logo" src="/logo.png" alt="">
+    <h1 id="loginTitle">Team queue</h1>
+    <p>Scan the QR code on the team screen, or type the access code shown next to it. The code changes regularly, and you will need to scan again when it does.</p>
+    <form id="loginForm" class="card">
+      <div class="field">
+        <input id="code" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="7" placeholder="······" aria-label="Access code" required>
+      </div>
+      <button type="submit" id="loginBtn">Enter</button>
+      <p class="note" id="loginNote" role="status"></p>
+    </form>
+  </section>
+
+  <!-- queue -->
+  <section id="app" hidden>
+    <header>
+      <img class="logo" src="/logo.png" alt="">
+      <div class="name"><b id="teamName">TEAM</b><span>Live queue</span></div>
+    </header>
+
+    <div class="presence" id="presence">
+      <span class="dot"></span>
+      <div><b id="presenceText">…</b><p id="message" hidden></p></div>
+    </div>
+
+    <div class="grid">
+      <div class="col">
+        <div class="card now idle" id="now">
+          <p class="eyebrow" id="nowEyebrow">Now working on</p>
+          <div class="num" id="nowNum">—</div>
+          <div><div class="title" id="nowTitle">…</div><div class="who" id="nowWho"></div></div>
+        </div>
+
+        <div class="card" id="mineCard" hidden>
+          <p class="eyebrow" id="mineTitle">Your requests</p>
+          <ul id="mine"></ul>
+        </div>
+
+        <div class="card" id="ticketCard" hidden>
+          <p class="eyebrow">Take a ticket</p>
+          <div class="types" id="ticketTypes"></div>
+          <p class="note" id="ticketNote" role="status"></p>
+        </div>
+
+        <form class="card" id="addForm">
+          <p class="eyebrow">Add a task</p>
+          <div class="field">
+            <label for="title">What do you need?</label>
+            <input id="title" maxlength="140" autocomplete="off" required placeholder="e.g. Access to the staging cluster">
+          </div>
+          <div class="field">
+            <label for="requester">Your name</label>
+            <input id="requester" maxlength="60" autocomplete="name" required placeholder="First name">
+          </div>
+          <button type="submit" id="addBtn">Join the queue</button>
+          <p class="note" id="addNote" role="status"></p>
+          <p class="note" id="iosHint" hidden>On iPhone, to get notifications: Share → Add to Home Screen, then open the queue from there.</p>
+        </form>
+      </div>
+
+      <div class="col">
+        <div class="card">
+          <div class="head"><p class="eyebrow">Waiting in queue</p><span class="count" id="count">0</span></div>
+          <ul id="queue"></ul>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var API = '/queue/api/';
+  var $ = function (id) { return document.getElementById(id); };
+  var pad = function (n) { return '#' + String(n).padStart(3, '0'); };
+  var LABEL = { waiting: 'Waiting', in_progress: 'In progress', blocked: 'Blocked', done: 'Done' };
+
+  // Storage can be unavailable (private mode): everything still works for the tab's lifetime.
+  var memory = {};
+  function load(key, fallback) {
+    try { var v = localStorage.getItem('queue.' + key); return v ? JSON.parse(v) : (key in memory ? memory[key] : fallback); }
+    catch (e) { return key in memory ? memory[key] : fallback; }
+  }
+  function save(key, value) {
+    memory[key] = value;
+    try { localStorage.setItem('queue.' + key, JSON.stringify(value)); } catch (e) { /* ignore */ }
+  }
+
+  var session = load('session', null);
+  var tickets = load('tickets', []); // [{id, title, at, seen}]
+  var timer = null, lastAvailability = '';
+
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
+  }
+  function note(id, text, kind) { var n = $(id); n.textContent = text || ''; n.className = 'note' + (kind ? ' ' + kind : ''); }
+
+  function api(path, body) {
+    var headers = {};
+    if (session) headers.Authorization = 'Bearer ' + session.token;
+    if (body) headers['Content-Type'] = 'application/json';
+    return fetch(API + path, { method: body ? 'POST' : 'GET', headers: headers, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' })
+      .then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (data) { return { status: res.status, data: data }; });
+      });
+  }
+
+  // ---------- notifications ----------
+  // Always an in-page banner (+ vibration and a short chime); a system
+  // notification too once the visitor allowed it.
+  var audio = null, swReg = null, pushKey = '';
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').then(function (reg) { swReg = reg; }).catch(function () {});
+  }
+  function unlockSound() {
+    try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === 'suspended') audio.resume(); }
+    catch (e) { /* no sound */ }
+  }
+  document.addEventListener('click', unlockSound);
+  function chime() {
+    if (!audio || audio.state !== 'running') return;
+    [880, 1320].forEach(function (freq, i) {
+      var o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * 0.16;
+      o.frequency.value = freq; o.connect(g); g.connect(audio.destination);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
+      o.start(t); o.stop(t + 0.32);
+    });
+  }
+  function bytes(base64url) {
+    var raw = atob(base64url.replace(/-/g, '+').replace(/_/g, '/')), out = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+  // Ask to notify this phone (must start from a tap) and return its push
+  // subscription, or null when the visitor says no or the browser cannot.
+  function pushSubscription() {
+    var work;
+    try {
+      if (!window.Notification || !swReg || !swReg.pushManager || !pushKey) return Promise.resolve(null);
+      var asked = Notification.permission === 'default' ? Notification.requestPermission() : Notification.permission;
+      var subscribe = function () { return swReg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(pushKey) }); };
+      work = Promise.resolve(asked).then(function (permission) {
+        if (permission !== 'granted') return null;
+        return subscribe().catch(function () {
+          // Subscribed earlier with another key (the team's app was reinstalled): start over.
+          return swReg.pushManager.getSubscription()
+            .then(function (old) { return old ? old.unsubscribe() : null; }).then(subscribe);
+        }).then(function (sub) { return sub.toJSON(); });
+      }).catch(function () { return null; });
+    } catch (e) { return Promise.resolve(null); }
+    var giveUp = new Promise(function (resolve) { setTimeout(function () { resolve(null); }, 4000); });
+    return Promise.race([work, giveUp]);
+  }
+  var isIos = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (isIos && !window.Notification) $('iosHint').hidden = false;
+  function notify(title, body, kind, tag) {
+    var t = el('div', 'toast' + (kind ? ' ' + kind : ''));
+    t.appendChild(el('b', '', title));
+    if (body) t.appendChild(el('span', '', body));
+    t.addEventListener('click', function () { t.remove(); });
+    $('toasts').appendChild(t);
+    setTimeout(function () { t.remove(); }, kind === 'buzz' ? 60000 : 12000);
+    try { if (navigator.vibrate) navigator.vibrate(kind === 'buzz' ? [400, 120, 400, 120, 400, 120, 800] : [120, 60, 120]); } catch (e) { /* ignore */ }
+    chime();
+    if (kind === 'buzz') { setTimeout(chime, 500); setTimeout(chime, 1000); }
+    try {
+      if (window.Notification && Notification.permission === 'granted') {
+        var options = { body: body || '', icon: logoSrc, tag: tag || 'queue-' + title };
+        if (swReg && swReg.showNotification) swReg.showNotification(title, options);
+        else new Notification(title, options);
+      }
+    } catch (e) { /* the banner is enough */ }
+  }
+
+  // The team's name comes from the desktop app.
+  function setTeam(name) {
+    name = String(name || '').trim() || 'Team';
+    $('teamName').textContent = name.toUpperCase();
+    $('loginTitle').textContent = name + ' queue';
+    document.title = name + ' queue';
+  }
+  // Name, colours and logo chosen by the team in the desktop app.
+  var VARS = { accent: '--cyan', available: '--green', busy: '--red', highlight: '--cream', background: '--bg' };
+  var logoSrc = '/logo.png';
+  function setBrand(brand) {
+    if (!brand) return;
+    setTeam(brand.team);
+    var colors = brand.colors || {};
+    Object.keys(VARS).forEach(function (key) {
+      if (/^#[0-9a-f]{6}$/i.test(colors[key] || '')) document.documentElement.style.setProperty(VARS[key], colors[key]);
+      else document.documentElement.style.removeProperty(VARS[key]);
+    });
+    var src = brand.logo ? '/queue/api/logo?v=' + encodeURIComponent(brand.logo) : '/logo.png';
+    if (src === logoSrc) return;
+    logoSrc = src;
+    document.querySelectorAll('img.logo').forEach(function (img) { img.src = src; });
+  }
+  // "~5 min", "~1 h 20", or "any moment".
+  function minutes(n) {
+    if (!(n > 0)) return 'any moment';
+    if (n < 60) return '~' + n + ' min';
+    return '~' + Math.floor(n / 60) + ' h' + (n % 60 ? ' ' + (n % 60 < 10 ? '0' : '') + (n % 60) : '');
+  }
+
+  // ---------- access code ----------
+  // The team can turn phone access off: nothing but the logo and a notice then.
+  var isClosed = false;
+  function showClosed() {
+    isClosed = true;
+    clearInterval(timer);
+    session = null; save('session', null);
+    $('app').hidden = true; $('login').hidden = true; $('closed').hidden = false;
+  }
+  function checkOpen() {
+    if (session) return; // signed-in phones learn it from their own polling
+    api('status').then(function (r) {
+      if (r.status !== 200) return;
+      setBrand(r.data);
+      if (r.data.closed && !isClosed) showClosed();
+      else if (!r.data.closed && isClosed) { isClosed = false; showLogin(); }
+    }).catch(function () { /* next check retries */ });
+  }
+  setInterval(checkOpen, 3000);
+
+  function showLogin(message) {
+    clearInterval(timer);
+    session = null; save('session', null);
+    isClosed = false;
+    $('app').hidden = true; $('closed').hidden = true; $('login').hidden = false;
+    note('loginNote', message || '', message ? 'error' : '');
+  }
+  function login(code) {
+    $('loginBtn').disabled = true;
+    note('loginNote', 'Checking…');
+    return api('login', { code: code }).then(function (r) {
+      $('loginBtn').disabled = false;
+      if (r.status === 200) {
+        session = { token: r.data.token }; save('session', session);
+        $('code').value = '';
+        start();
+      } else if (r.status === 403) showClosed();
+      else if (r.status === 503) note('loginNote', 'The team screen is offline right now. Try again in a moment.', 'error');
+      else if (r.status === 429) note('loginNote', 'Too many attempts. Wait a minute and try again.', 'error');
+      else note('loginNote', 'That code is wrong or has expired. Scan the QR code again.', 'error');
+    }).catch(function () {
+      $('loginBtn').disabled = false;
+      note('loginNote', 'No connection. Check your network and try again.', 'error');
+    });
+  }
+  $('loginForm').addEventListener('submit', function (e) { e.preventDefault(); login($('code').value); });
+
+  // ---------- queue ----------
+  function row(task, opts) {
+    var li = el('li', 'row ' + (opts.cls || task.status) + (opts.mine ? ' mine' : ''));
+    var body = el('div');
+    body.appendChild(el('div', 'title', opts.title !== undefined ? opts.title : task.title));
+    if (opts.sub) body.appendChild(el('div', 'sub', opts.sub));
+    li.appendChild(el('div', 'num', opts.num || pad(task.number)));
+    li.appendChild(body);
+    li.appendChild(el('span', 'badge', opts.badge || LABEL[task.status] || task.status));
+    return li;
+  }
+
+  // Nudge the team about my request: once a minute at most, never on "do not disturb".
+  function buzzButton(ticket, blocked) {
+    var wait = Math.ceil((60000 - (Date.now() - (ticket.buzzed || 0))) / 1000);
+    var b = el('button', 'buzz', wait > 0 ? 'Buzz sent — again in ' + wait + ' s' : blocked ? 'Buzz the team (not available now)' : '🔔 Buzz the team');
+    b.type = 'button';
+    b.disabled = wait > 0 || blocked;
+    b.addEventListener('click', function () {
+      b.disabled = true;
+      api('buzz', { ref: ticket.id }).then(function (r) {
+        if (r.status === 201 || r.status === 429) { ticket.buzzed = Date.now(); save('tickets', tickets); b.textContent = 'Buzz sent'; }
+        else if (r.status === 401) showLogin('The access code changed. Scan the QR code on the team screen again.');
+        else if (r.status === 403) showClosed();
+        else b.textContent = r.status === 409 ? 'The team is on do not disturb' : 'Could not buzz — try again';
+      }).catch(function () { b.textContent = 'No connection'; });
+    });
+    return b;
+  }
+
+  function render(data) {
+    var s = data.state || {};
+    pushKey = s.pushKey || '';
+    setBrand(data.brand);
+    // Ticket mode: numbers only. A ticket's "title" is its type, if it has one.
+    var ticketMode = s.mode === 'tickets';
+    var estimating = !!s.estimates;
+    var what = function (t) { return t.title || t.type || (ticketMode ? 'Ticket' : ''); };
+    var tasks = Array.isArray(s.tasks) ? s.tasks : [];
+    var mineIds = {};
+    tickets.forEach(function (t) { mineIds[t.id] = true; });
+
+    var p = $('presence'), dnd = s.availability === 'dnd';
+    p.className = 'presence' + (!data.online ? ' offline' : dnd ? ' dnd' : '');
+    $('presenceText').textContent = !data.online ? 'Screen offline' : dnd ? 'Do not disturb' : 'Available';
+    $('message').textContent = data.online ? (s.message || '') : 'The queue below may be out of date.';
+    $('message').hidden = !$('message').textContent;
+
+    var current = tasks.filter(function (t) { return t.status === 'in_progress'; })[0];
+    $('now').className = 'card now' + (current ? '' : ' idle');
+    $('nowNum').textContent = current ? pad(current.number) : '—';
+    $('nowEyebrow').textContent = ticketMode ? 'Now serving' : 'Now working on';
+    $('nowTitle').textContent = current ? what(current) : ticketMode ? 'No ticket being served' : 'No task in progress';
+    var leftNow = current && estimating && current.left !== undefined ? minutes(current.left) : '';
+    $('nowWho').textContent = [current && current.requester ? 'For ' + current.requester : '',
+      leftNow ? (leftNow === 'any moment' ? 'Finishing any moment' : leftNow + ' left') : ''].filter(Boolean).join(' · ');
+
+    var pending = tasks.filter(function (t) { return t.status === 'waiting' || t.status === 'blocked'; });
+    var waiting = pending.filter(function (t) { return t.status === 'waiting'; });
+    $('count').textContent = waiting.length;
+    var list = $('queue'); list.textContent = '';
+    if (!pending.length) list.appendChild(el('li', 'empty', 'The queue is empty'));
+    pending.forEach(function (t) {
+      var eta = estimating && t.status === 'waiting' && t.wait !== undefined ? 'Wait ' + minutes(t.wait) : '';
+      list.appendChild(row(t, { mine: t.ref && mineIds[t.ref], title: what(t), sub: [t.requester, eta].filter(Boolean).join(' · ') }));
+    });
+
+    // My requests: match what I sent with the number the team screen gave it,
+    // and tell me when something happened to it (also after signing in again).
+    var now = Date.now(), kept = [], mine = $('mine'); mine.textContent = '';
+    tickets.forEach(function (ticket) {
+      var task = tasks.filter(function (t) { return t.ref === ticket.id; })[0];
+      if (task) {
+        var n = pad(task.number), sub = '', ahead = -1;
+        if (task.status === 'waiting') {
+          ahead = waiting.indexOf(task) + (current ? 1 : 0);
+          sub = ahead === 0 ? 'You are next' : ahead + (ahead === 1 ? ' request' : ' requests') + ' before yours';
+          if (estimating && task.wait !== undefined) sub += ' · wait ' + minutes(task.wait);
+        } else if (task.status === 'in_progress') sub = 'The team is on it now';
+        else if (task.status === 'blocked') sub = 'On hold';
+        else if (task.status === 'done') sub = 'Completed';
+
+        if (!ticket.seen) notify('Your request is ' + n, task.status === 'waiting' ? sub : LABEL[task.status]);
+        else if (ticket.last !== task.status) {
+          if (task.status === 'in_progress') notify(n + ' — your turn', 'The team is working on your request now.', 'good');
+          else if (task.status === 'done') notify(n + ' is done', what(task), 'good');
+          else if (task.status === 'blocked') notify(n + ' is on hold', what(task), 'warn');
+          else notify(n + ' is back in the queue', sub);
+        } else if (ahead === 0 && !ticket.next) notify(n + ' is next', 'Stay close: your request is the next one.');
+        // The team buzzed me (also reported after signing in again).
+        if (task.buzz && task.buzz > (ticket.buzz || 0) && task.buzz > ticket.at) {
+          notify(n + ' — the team is buzzing you', 'Please come to the desk.', 'buzz', 'queue-buzz-' + task.number + '-' + task.buzz);
+        }
+        ticket.buzz = task.buzz || ticket.buzz;
+        ticket.seen = true; ticket.last = task.status; ticket.next = ahead === 0; ticket.number = task.number;
+
+        var li = row(task, { mine: true, title: what(task), sub: sub });
+        if (task.status !== 'done') li.appendChild(buzzButton(ticket, dnd || !data.online));
+        mine.appendChild(li);
+        if (task.status !== 'done' || now - ticket.at < 12 * 3600e3) kept.push(ticket);
+      } else if (!ticket.seen && now - ticket.at < 10 * 60e3) {
+        mine.appendChild(row({ title: ticket.title || 'Ticket' }, { cls: 'pending', num: '···', badge: 'Sending', sub: 'Waiting for your number' }));
+        kept.push(ticket);
+      } else if ((s.served || []).indexOf(ticket.id) >= 0 || (ticket.seen && ticketMode && ticket.last === 'in_progress')) {
+        notify(pad(ticket.number) + ' is done', 'Thank you.', 'good'); // served tickets leave the list
+      } else if (ticket.seen && ticket.last !== 'done') {
+        notify(pad(ticket.number) + ' was removed', 'The team took your request off the queue.', 'warn');
+      } // else: never arrived, or already done — forget it
+    });
+
+    // The team's availability changed while I was looking.
+    var availability = !data.online ? 'offline' : dnd ? 'dnd' : 'available';
+    if (lastAvailability && lastAvailability !== availability && availability !== 'offline') {
+      if (dnd) notify('Do not disturb', s.message || 'The team is busy right now.', 'warn');
+      else notify('The team is available', s.message || '', 'good');
+    }
+    lastAvailability = availability;
+    tickets = kept; save('tickets', tickets);
+    $('mineCard').hidden = !mine.children.length;
+    $('mineTitle').textContent = ticketMode ? 'Your ticket' : 'Your requests';
+    $('addBtn').disabled = !data.online;
+    $('addForm').hidden = ticketMode;
+    $('ticketCard').hidden = !ticketMode;
+    if (ticketMode) renderTicketCard(s.types || [], kept.some(function (t) { return t.last !== 'done'; }), !data.online);
+  }
+
+  // Ticket mode: one tap takes a number (after choosing a type, if the team set any).
+  var ticketCardKey = '';
+  function renderTicketCard(types, holding, offline) {
+    var key = JSON.stringify([types, holding, offline]);
+    if (key === ticketCardKey) return; // leave the buttons alone while nothing changed
+    ticketCardKey = key;
+    var box = $('ticketTypes'); box.textContent = '';
+    if (holding) { note('ticketNote', 'You already have a ticket. Keep this page to follow it.'); return; }
+    note('ticketNote', offline ? 'The team screen is offline right now.' : '', offline ? 'error' : '');
+    (types.length ? types : [{ id: undefined, name: 'Take a ticket' }]).forEach(function (type) {
+      var b = el('button', '', type.name);
+      b.type = 'button';
+      b.disabled = offline;
+      b.addEventListener('click', function () {
+        box.querySelectorAll('button').forEach(function (x) { x.disabled = true; });
+        sendRequest({ type: type.id }, type.id ? type.name : '', 'ticketNote', function () { ticketCardKey = ''; });
+      });
+      box.appendChild(b);
+    });
+  }
+
+  function refresh() {
+    if (!session) return;
+    api('state').then(function (r) {
+      if (r.status === 401) showLogin('The access code changed. Scan the QR code on the team screen again.');
+      else if (r.status === 403) showClosed();
+      else if (r.status === 200) render(r.data);
+    }).catch(function () { /* keep the last view; next poll retries */ });
+  }
+
+  // Send a request (a task, or a ticket) and remember it on this phone.
+  function sendRequest(fields, title, noteId, done) {
+    note(noteId, 'Sending…');
+    var pushed = false;
+    return pushSubscription().then(function (push) {
+      pushed = !!push;
+      fields.push = push || undefined;
+      return api('tasks', fields);
+    }).then(function (r) {
+      done();
+      if (r.status === 201) {
+        tickets.push({ id: r.data.id, title: title, at: Date.now() }); save('tickets', tickets);
+        note(noteId, pushed ? 'Sent. This phone will be notified when it is your turn, even with this page closed.' : 'Sent. You will be told here when it gets a number and when it is your turn.', 'ok');
+        refresh();
+        return true;
+      }
+      if (r.status === 401) showLogin('The access code changed. Scan the QR code on the team screen again.');
+      else if (r.status === 403) showClosed();
+      else if (r.status === 429) note(noteId, 'Slow down a little — try again in a minute.', 'error');
+      else if (r.status === 503) note(noteId, 'The team screen is offline. Try again in a moment.', 'error');
+      else note(noteId, 'Could not send your request. Try again.', 'error');
+      return false;
+    }).catch(function () {
+      done();
+      note(noteId, 'No connection. Check your network and try again.', 'error');
+      return false;
+    });
+  }
+
+  $('addForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var title = $('title').value.trim(), requester = $('requester').value.trim();
+    if (!title || !requester) return;
+    $('addBtn').disabled = true;
+    sendRequest({ title: title, requester: requester }, title, 'addNote', function () { $('addBtn').disabled = false; }).then(function (ok) {
+      if (!ok) return;
+      save('name', requester);
+      $('title').value = '';
+    });
+  });
+
+  function start() {
+    isClosed = false;
+    $('login').hidden = true; $('closed').hidden = true; $('app').hidden = false;
+    $('requester').value = load('name', '');
+    clearInterval(timer);
+    refresh();
+    timer = setInterval(refresh, 4000);
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(); });
+
+  // ---------- boot: the QR code carries the access code after the # ----------
+  function takeCodeFromLink() {
+    var code = '';
+    try { code = decodeURIComponent(location.hash.slice(1)).replace(/[^A-Za-z0-9]/g, ''); } catch (e) { /* malformed */ }
+    if (code) history.replaceState(null, '', location.pathname);
+    return code;
+  }
+  function boot() {
+    var code = takeCodeFromLink();
+    if (code) { showLogin(); $('code').value = code.toUpperCase(); return login(code); } // a fresh scan always wins
+    if (session) return start();
+    showLogin();
+    checkOpen();
+  }
+  window.addEventListener('hashchange', boot); // QR scanned again while the page is open
+  boot();
+})();
+</script>
+</body>
+</html>

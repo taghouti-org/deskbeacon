@@ -1,0 +1,60 @@
+# Deskbeacon phone page: an nginx that serves the page and runs its small API (njs).
+# All state lives in memory, pushed by the Deskbeacon desktop app every few seconds.
+
+# -- Keep at 1: the queue state is held in memory by a single nginx.
+replicaCount: 1
+
+image:
+  # -- Any nginx image that ships the njs module as modules/ngx_http_js_module.so and listens unprivileged.
+  repository: nginxinc/nginx-unprivileged
+  tag: stable
+  pullPolicy: IfNotPresent
+
+# -- REQUIRED. Public half of the desktop app's signing key, as "<x>.<y>".
+# The app shows it in its console (Settings → Phone access → Server key) and creates it on first run.
+# It is not a secret: the private half never leaves the desktop. While empty,
+# the server refuses every sync and the page stays offline.
+publicKey: ""
+
+service:
+  type: ClusterIP
+  port: 80
+
+ingress:
+  enabled: false
+  # -- IngressClass to use; empty means the cluster default.
+  className: ""
+  # -- Public host name of the page. Put the same address (https://<host>) in the desktop app.
+  host: queue.example.com
+  # -- Extra annotations, e.g. an IP allowlist for your ingress controller.
+  annotations: {}
+  tls:
+    # -- Serve HTTPS. Phones need it: service workers and push only work on https.
+    enabled: true
+    # -- Secret holding the certificate; defaults to the host name.
+    secretName: ""
+    # -- cert-manager ClusterIssuer that should issue the certificate; empty if you provide the secret yourself.
+    clusterIssuer: ""
+
+# -- Request header carrying the real client address, set by your ingress controller.
+# Used for rate limiting only. Falls back to the connection address when absent.
+clientIpHeader: X-Real-IP
+
+rateLimit:
+  # -- Sign-in attempts per client address.
+  login: 30r/m
+  # -- Task submissions and buzzes per client address.
+  submit: 30r/m
+
+resources:
+  requests:
+    cpu: 20m
+    memory: 32Mi
+  limits:
+    cpu: 200m
+    memory: 128Mi
+
+podAnnotations: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}

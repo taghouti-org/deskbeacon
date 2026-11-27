@@ -1,0 +1,17 @@
+{
+  "name": "deskbeacon",
+  "version": "1.0.0",
+  "description": "Team status board for a spare monitor: request queue, phone access by QR code, and live screen mirroring",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+    "private": true,
+  "devDependencies": {
+    "electron": "^45.5.0"
+  },
+  "dependencies": {
+    "qrcode": "^1.5.4",
+    "web-push": "^4.0.0"
+  }
+}

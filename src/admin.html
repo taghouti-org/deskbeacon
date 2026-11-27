@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<title>Deskbeacon — Console</title>
+<link rel="stylesheet" href="theme.css">
+<style>
+  body { display: flex; flex-direction: column; font-size: 14px; }
+  header.top {
+    display: flex; align-items: center; gap: 14px;
+    padding: 12px 20px; background: var(--navy-900);
+  }
+  header.top img { height: 46px; border-radius: 6px; }
+  header.top h1 { margin: 0; font-size: 18px; letter-spacing: 0.04em; color: var(--cream); }
+  header.top p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+
+  .layout { flex: 1; display: grid; grid-template-columns: 320px 1fr; min-height: 0; }
+  aside { background: var(--navy-700); padding: 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 22px; }
+  main { padding: 18px 22px; overflow-y: auto; }
+
+  h2 { margin: 0 0 10px; font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--muted); }
+
+  input[type=text], select {
+    width: 100%; padding: 9px 11px; border-radius: 8px;
+    border: 1px solid var(--navy-500); background: var(--navy-900); color: var(--text);
+    font: inherit; outline: none;
+  }
+  input[type=text]:focus, select:focus { border-color: var(--cyan); }
+  button {
+    font: inherit; font-weight: 600; cursor: pointer;
+    border-radius: 8px; border: 1px solid var(--navy-500);
+    background: var(--navy-600); color: var(--text); padding: 8px 12px;
+  }
+  button:hover { border-color: var(--cream-dim); }
+  button:disabled { opacity: 0.35; cursor: default; }
+  button.primary { background: var(--cream); color: var(--navy-900); border-color: var(--cream); }
+  button.ghost { background: transparent; }
+  button.danger:hover { border-color: var(--red); color: var(--red); }
+
+  /* availability */
+  .presence { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .presence button { padding: 16px 8px; font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase; }
+  .presence button.on[data-value=available] { background: var(--green); border-color: var(--green); color: var(--navy-900); }
+  .presence button.on[data-value=dnd] { background: var(--red); border-color: var(--red); color: #fff; }
+  #message { margin-top: 8px; }
+
+  /* monitors */
+  .monitors { display: flex; flex-direction: column; gap: 8px; }
+  .monitor {
+    display: flex; align-items: center; gap: 10px; text-align: left; width: 100%;
+    padding: 10px 12px; font-weight: 500;
+  }
+  .monitor .idx {
+    flex: none; width: 34px; height: 26px; border-radius: 4px; border: 2px solid var(--muted);
+    display: grid; place-items: center; font-size: 12px; font-weight: 700; color: var(--muted);
+  }
+  .monitor small { display: block; color: var(--muted); font-weight: 400; }
+  .monitor.on { border-color: var(--cyan); background: color-mix(in srgb, var(--cyan) 14%, var(--navy-600)); }
+  .monitor.on .idx { border-color: var(--cyan); color: var(--cyan); }
+  .row { display: flex; gap: 8px; margin-top: 10px; }
+  .row > * { flex: 1; }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 8px; line-height: 1.4; }
+
+  /* drop-down shortcut */
+  .keys { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; min-height: 30px; }
+  .keys kbd { font: 600 12px var(--font); background: var(--navy-900); border: 1px solid var(--navy-500); border-bottom-width: 3px; border-radius: 6px; padding: 4px 8px; color: var(--cream); }
+  .keys.recording kbd { border-color: var(--cyan); color: var(--cyan); }
+  .keys.off kbd { opacity: 0.4; }
+  body.dropped header.top { padding-top: 8px; padding-bottom: 8px; }
+
+  /* mirroring */
+  .thumbs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .thumb { padding: 5px; text-align: left; font-weight: 500; font-size: 12px; display: block; min-width: 0; }
+  .thumb img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; border-radius: 5px; display: block; background: var(--navy-900); margin-bottom: 4px; }
+  .thumb span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .thumb small { color: var(--muted); }
+  .thumb.on { border-color: var(--red); background: color-mix(in srgb, var(--red) 16%, var(--navy-600)); }
+  .live { background: color-mix(in srgb, var(--red) 20%, var(--navy-900)); border: 1px solid var(--red); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; font-size: 12.5px; }
+  .live span { color: var(--red); font-weight: 800; letter-spacing: 0.08em; animation: blink 1.4s ease-in-out infinite; }
+  @keyframes blink { 50% { opacity: 0.35; } }
+  .hint.error { color: var(--red); }
+  header.top .livepill { background: var(--red); color: #fff; font-weight: 800; font-size: 11px; letter-spacing: 0.1em; border-radius: 99px; padding: 4px 10px; margin-left: 12px; }
+
+  body.no-queue .queue-only { display: none !important; }
+
+  /* tabs and settings */
+  .tabs { display: flex; gap: 6px; margin-bottom: 16px; border-bottom: 1px solid var(--navy-600); }
+  .tabs button { border: 0; border-bottom: 3px solid transparent; border-radius: 0; background: none; color: var(--muted); padding: 8px 14px; }
+  .tabs button.on { color: var(--cream); border-bottom-color: var(--cyan); }
+  .card { background: var(--navy-700); border: 1px solid var(--navy-600); border-radius: 12px; padding: 16px; margin-bottom: 14px; max-width: 760px; }
+  label.field { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 12px; }
+  label.field input { margin-top: 5px; }
+  label.inline { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); flex: 1; }
+  label.inline input { width: 80px; }
+  input[type=number] { padding: 9px 11px; border-radius: 8px; border: 1px solid var(--navy-500); background: var(--navy-900); color: var(--text); font: inherit; outline: none; }
+  code { background: var(--navy-900); border-radius: 4px; padding: 1px 5px; }
+  .logorow { display: flex; gap: 14px; align-items: center; margin-bottom: 14px; }
+  .logorow img { width: 72px; height: 72px; object-fit: contain; border-radius: 10px; background: var(--navy-900); padding: 6px; }
+  .colors { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+  .colors label { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); background: var(--navy-900); border: 1px solid var(--navy-600); border-radius: 8px; padding: 6px 8px; }
+  .colors input { width: 30px; height: 26px; padding: 0; border: 0; background: none; cursor: pointer; }
+  .choice { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .choice button { text-align: left; padding: 12px; font-weight: 500; }
+  .choice button b { display: block; font-size: 15px; margin-bottom: 3px; }
+  .choice button small { color: var(--muted); }
+  .choice button.on { border-color: var(--cyan); background: color-mix(in srgb, var(--cyan) 14%, var(--navy-600)); }
+  .type { display: grid; grid-template-columns: 1fr 150px auto; gap: 8px; align-items: center; margin-bottom: 6px; }
+  .type .mins { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+  .type .mins input { width: 74px; }
+
+  /* tickets */
+  .serve { display: grid; grid-template-columns: 1fr minmax(220px, 320px); gap: 14px; margin-bottom: 14px; }
+  .serving { background: var(--navy-700); border: 1px solid var(--navy-600); border-left: 5px solid var(--cyan); border-radius: 12px; padding: 14px 18px; }
+  .serving .big { font-size: 64px; font-weight: 800; line-height: 1; color: var(--cyan); font-variant-numeric: tabular-nums; }
+  .serving .what { font-size: 17px; font-weight: 600; margin-top: 4px; min-height: 1.3em; }
+  button.giant { font-size: 30px; border-radius: 12px; }
+  .issue { display: flex; flex-wrap: wrap; gap: 8px; }
+  .issue button { padding: 12px 16px; }
+  .ticket { display: grid; grid-template-columns: 70px 1fr auto auto; gap: 10px; align-items: center; background: var(--navy-700); border: 1px solid var(--navy-600); border-left: 4px solid var(--cream); border-radius: 10px; padding: 8px 12px; }
+  .ticket .num { font-size: 20px; font-weight: 800; color: var(--cream); font-variant-numeric: tabular-nums; }
+  .ticket .eta { color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .ticket.fresh { animation: fresh 1s ease-in-out 3; }
+
+  /* public page */
+  .remote .line { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .remote .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); flex: none; }
+  .remote .dot.on { background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .remote .dot.err { background: var(--red); }
+  .remote .code { font-size: 22px; font-weight: 800; letter-spacing: 0.18em; color: var(--cream); font-variant-numeric: tabular-nums; }
+  .remote .code small { font-size: 12px; font-weight: 400; letter-spacing: 0; color: var(--muted); margin-left: 8px; }
+  .tag { font-size: 9px; letter-spacing: 0.1em; font-weight: 700; color: var(--cyan); border: 1px solid var(--cyan); border-radius: 4px; padding: 0 4px; margin-top: 2px; display: inline-block; }
+
+  /* add form */
+  form.add { display: grid; grid-template-columns: 1fr 180px 150px auto; gap: 8px; margin-bottom: 16px; }
+
+  .toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .toolbar .stats { flex: 1; color: var(--muted); }
+  .toolbar .stats b { color: var(--cream); }
+
+  /* task list */
+  .tasks { display: flex; flex-direction: column; gap: 8px; }
+  .task {
+    display: grid; grid-template-columns: 18px 62px 1fr 140px auto; gap: 10px; align-items: center;
+    background: var(--navy-700); border: 1px solid var(--navy-600); border-left: 4px solid var(--status);
+    border-radius: 10px; padding: 9px 12px;
+  }
+  .task.status-done { opacity: 0.55; }
+  .task .handle { cursor: grab; color: var(--muted); font-size: 18px; line-height: 1; user-select: none; text-align: center; }
+  .task .handle:hover { color: var(--cream); }
+  .task.dragging { opacity: 0.35; }
+  .task.drop-before { box-shadow: 0 -3px 0 var(--cyan); }
+  .task.drop-after { box-shadow: 0 3px 0 var(--cyan); }
+  .task .ops button.buzzed { border-color: var(--green); color: var(--green); }
+  .task.fresh { animation: fresh 1s ease-in-out 3; }
+  @keyframes fresh { 50% { background: color-mix(in srgb, var(--cyan) 30%, var(--navy-700)); border-color: var(--cyan); } }
+  .task .num { font-size: 20px; font-weight: 800; color: var(--status); font-variant-numeric: tabular-nums; }
+  .task .fields { display: grid; grid-template-columns: 1fr 160px; gap: 6px; min-width: 0; }
+  .task .fields input { background: transparent; border-color: transparent; padding: 6px 8px; }
+  .task .fields input:hover { border-color: var(--navy-500); }
+  .task .fields input:focus { border-color: var(--cyan); background: var(--navy-900); }
+  .task .fields input.title { font-weight: 600; }
+  .task select { color: var(--status); font-weight: 600; }
+  .task .ops { display: flex; gap: 4px; }
+  .task .ops button { padding: 6px 9px; }
+  .empty { border: 1px dashed var(--navy-500); border-radius: 10px; padding: 36px; text-align: center; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="brand-stripe"></div>
+<header class="top">
+  <img class="logo" src="../assets/logo.png" alt="">
+  <div>
+    <h1>Deskbeacon — Console</h1>
+    <p>Everything changed here shows up instantly on the board.</p>
+  </div>
+  <span class="livepill" id="livePill" hidden>● MIRRORING LIVE</span>
+  <button id="screenBtn" class="ghost" style="margin-left:auto"></button>
+</header>
+
+<div class="layout">
+  <aside>
+    <section>
+      <h2>Queue</h2>
+      <div class="row" style="margin-top:0"><button id="queueToggle"></button></div>
+      <div class="hint" id="queueHint"></div>
+    </section>
+
+    <section class="queue-only">
+      <h2>Availability</h2>
+      <div class="presence" id="presence">
+        <button data-value="available">Available</button>
+        <button data-value="dnd">Do not disturb</button>
+      </div>
+      <input type="text" id="message" maxlength="120" placeholder="Optional message, e.g. Back at 14:00">
+    </section>
+
+    <section>
+      <h2>Board monitor</h2>
+      <div class="monitors" id="monitors"></div>
+      <div class="row">
+        <button id="toggleBoard"></button>
+      </div>
+      <div class="hint">Pick a monitor to show the board there in full screen.</div>
+    </section>
+
+    <section class="dropbox">
+      <h2>Drop-down shortcut</h2>
+      <div class="keys" id="dropKeys"></div>
+      <div class="row"><button id="dropRecord">Change shortcut</button><button id="dropToggle" class="ghost"></button></div>
+      <div class="hint error" id="dropError" hidden></div>
+      <div class="hint">Press it anywhere to drop this console down from the top of the screen, and again (or Esc) to hide it.</div>
+    </section>
+
+    <section class="mirrorbox">
+      <h2>Mirror a screen on the board</h2>
+      <div class="live" id="mirrorLive" hidden><span>● LIVE</span> <b id="mirrorLabel"></b> is shown on the board</div>
+      <div class="thumbs" id="mirrorSources"></div>
+      <div class="row"><button id="mirrorStop" class="danger" hidden>Stop mirroring</button><button id="mirrorRefresh" class="ghost">Refresh previews</button></div>
+      <div class="row" id="mirrorTools" hidden><button id="mirrorFull"></button><button id="drawToggle"></button></div>
+      <div class="row" id="mirrorTools2" hidden><button id="drawClear" class="ghost">Clear drawing</button></div>
+      <div class="hint" id="drawHint" hidden>Draw: hold Shift and move the mouse on the mirrored screen. Lines disappear after 5 seconds.</div>
+      <div class="hint error" id="mirrorError" hidden></div>
+      <div class="hint">Click a screen to show it live on the board, next to the status and QR code. Everything on that screen becomes visible to the office.</div>
+    </section>
+
+    <section class="remote queue-only">
+      <h2>Phone access (QR code)</h2>
+      <div class="line"><span class="dot" id="remoteDot"></span><span id="remoteText"></span></div>
+      <div class="code" id="remoteCode"></div>
+      <div class="row"><button id="remoteToggle"></button></div>
+      <div class="row"><button id="notifyToggle" class="ghost" title="Desktop notification and chime when someone adds a request from a phone"></button></div>
+      <div class="hint">People scan the QR code on the board to see the queue and add a request. Set the server address and how often the code changes in Settings.</div>
+    </section>
+  </aside>
+
+  <main>
+    <nav class="tabs" id="tabs"><button data-tab="queue" class="on">Queue</button><button data-tab="settings">Settings</button></nav>
+
+    <div id="tab-queue">
+      <div class="empty" id="queueOff" hidden>The queue is off. The board shows only the logo, and you can still mirror a screen on it.</div>
+      <div class="queue-only">
+        <!-- tasks: requests with a title, managed one by one -->
+        <div id="tasksView">
+          <h2>Add a task</h2>
+          <form class="add" id="addForm">
+            <input type="text" id="newTitle" maxlength="140" placeholder="What needs to be done?" required autofocus>
+            <input type="text" id="newRequester" maxlength="60" placeholder="Requester (optional)">
+            <select id="newStatus"></select>
+            <button class="primary" type="submit">Add</button>
+          </form>
+          <div class="toolbar">
+            <div class="stats" id="stats"></div>
+            <button id="next" title="Mark the current task done and start the next waiting one">Next ▸</button>
+            <button id="clearDone" class="ghost danger">Clear done</button>
+          </div>
+          <div class="tasks" id="tasks"></div>
+        </div>
+
+        <!-- tickets: numbers only, the team just presses Next -->
+        <div id="ticketsView" hidden>
+          <div class="serve">
+            <div class="serving">
+              <h2>Now serving</h2>
+              <div class="big" id="tkNow">—</div>
+              <div class="what" id="tkNowType"></div>
+              <div class="hint" id="tkNowTime"></div>
+            </div>
+            <button class="primary giant" id="tkNext">Next ▸</button>
+          </div>
+          <div class="toolbar">
+            <div class="stats" id="tkStats"></div>
+            <button id="tkReset" class="ghost" title="Start again from ticket #001 (only when no ticket is waiting)">Reset numbering</button>
+          </div>
+          <h2>Issue a ticket</h2>
+          <div class="issue" id="tkIssue"></div>
+          <h2 style="margin-top:20px">Waiting</h2>
+          <div class="tasks" id="tkList"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-settings" hidden>
+      <section class="card">
+        <h2>Appearance</h2>
+        <label class="field">Name shown on the board and on phones
+          <input type="text" id="teamName" maxlength="40" placeholder="Team">
+        </label>
+        <div class="logorow">
+          <img class="logo" src="../assets/logo.png" alt="Current logo">
+          <div>
+            <div class="row" style="margin-top:0"><button id="logoPick">Choose a logo…</button><button id="logoReset" class="ghost">Use the default</button></div>
+            <div class="hint" id="logoHint">PNG, JPEG, WebP, SVG or GIF. Shown on the board, in the tray and on the phone page.</div>
+          </div>
+        </div>
+        <div class="colors" id="colors"></div>
+        <div class="row"><button id="colorsReset" class="ghost" style="flex:0 0 auto">Reset colours</button></div>
+      </section>
+
+      <section class="card">
+        <h2>Kind of queue</h2>
+        <div class="choice" id="modeChoice">
+          <button data-mode="tasks"><b>Tasks</b><small>Requests with a description and a requester. You set each one's status.</small></button>
+          <button data-mode="tickets"><b>Tickets</b><small>Numbers only. People take a ticket; you press Next.</small></button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Request types</h2>
+        <div class="hint" style="margin:0 0 8px">In ticket mode, people choose one of these when they take a ticket.</div>
+        <div id="types"></div>
+        <div class="row"><button id="typeAdd" style="flex:0 0 auto">Add a type</button></div>
+        <h2 style="margin-top:20px">Waiting time</h2>
+        <div class="row" style="margin-top:0"><button id="estToggle" style="flex:0 0 auto"></button>
+          <label class="inline">Minutes for a request without a type <input type="number" id="estDefault" min="1" max="480"></label>
+        </div>
+        <div class="hint">When on, the board and the phone page show how long each request should wait, from the minutes set per type.</div>
+      </section>
+
+      <section class="card">
+        <h2>Phone access</h2>
+        <label class="field">Address of your queue server (see chart/ in the project)
+          <input type="text" id="remoteUrl" spellcheck="false" placeholder="https://queue.example.com">
+        </label>
+        <label class="field">New access code every (minutes)
+          <input type="number" id="rotateMinutes" min="1" max="120" style="max-width:110px">
+        </label>
+        <label class="field">Server key — set it as <code>publicKey</code> in the chart values
+          <span class="row" style="margin-top:0"><input type="text" id="serverKey" readonly spellcheck="false" style="flex:1;font-size:12px"><button id="copyKey" class="ghost" style="flex:0 0 auto">Copy</button></span>
+        </label>
+      </section>
+    </div>
+  </main>
+</div>
+
+<script src="eta.js"></script>
+<script src="brand.js"></script>
+<script src="admin.js"></script>
+</body>
+</html>

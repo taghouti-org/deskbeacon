@@ -1,0 +1,13 @@
+Deskbeacon phone page is deployed.
+
+{{- if not .Values.publicKey }}
+
+WARNING: publicKey is empty, so the server refuses every sync and the page
+stays offline. Copy the key from the desktop app (Settings → Phone access →
+Server key) and upgrade with --set publicKey="<x>.<y>".
+{{- end }}
+
+Next:
+  1. In the desktop app, under Settings → Phone access, set the address to {{ if .Values.ingress.enabled }}http{{ if .Values.ingress.tls.enabled }}s{{ end }}://{{ .Values.ingress.host }}{{ else }}the address this service is reachable at{{ end }}
+     and turn phone access on.
+  2. The board then shows a QR code; scanning it opens the page.
